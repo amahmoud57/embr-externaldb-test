@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Embr External DB Test</title>
+  <style>
+    body { font-family: system-ui; max-width: 900px; margin: 40px auto; padding: 0 20px; }
+    h1 { color: #333; }
+    .card { background: #f9f9f9; border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin: 12px 0; }
+    .stat { font-size: 2em; font-weight: bold; color: #2563eb; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+    th { background: #f0f0f0; }
+    #status { padding: 8px 16px; border-radius: 4px; display: inline-block; }
+    .healthy { background: #d4edda; color: #155724; }
+    .unhealthy { background: #f8d7da; color: #721c24; }
+    button { padding: 8px 16px; background: #2563eb; color: white; border: none; border-radius: 4px; cursor: pointer; margin: 4px; }
+    button:hover { background: #1d4ed8; }
+  </style>
+</head>
+<body>
+  <h1>Embr External DB Test</h1>
+  <p>This app reads from a database cloned from an external Azure PostgreSQL server via Embr's external database feature.</p>
+
+  <div class="card">
+    <h3>Health</h3>
+    <div id="status">Checking...</div>
+    <div id="health-details"></div>
+  </div>
+
+  <div class="card">
+    <h3>Database Stats</h3>
+    <div id="stats">Loading...</div>
+  </div>
+
+  <div class="card">
+    <h3>Browse Data</h3>
+    <button onclick="loadProducts()">Products</button>
+    <button onclick="loadCustomers()">Customers</button>
+    <button onclick="loadOrders()">Recent Orders</button>
+    <div id="data-table"></div>
+  </div>
+
+  <script>
+    async function checkHealth() {
+      try {
+        const res = await fetch('/health');
+        const data = await res.json();
+        const el = document.getElementById('status');
+        el.textContent = `${data.status} - DB: ${data.database}`;
+        el.className = data.status === 'healthy' ? 'healthy' : 'unhealthy';
+        document.getElementById('health-details').textContent = `Server time: ${data.serverTime}`;
+      } catch (e) {
+        document.getElementById('status').textContent = 'Error: ' + e.message;
+        document.getElementById('status').className = 'unhealthy';
+      }
+    }
+
+    async function loadStats() {
+      try {
+        const res = await fetch('/api/stats');
+        const data = await res.json();
+        document.getElementById('stats').innerHTML = `
+          <div class="stat">${data.totalRows.toLocaleString()} total rows</div>
+          <p>Categories: ${Number(data.tables.categories).toLocaleString()} |
+             Products: ${Number(data.tables.products).toLocaleString()} |
+             Customers: ${Number(data.tables.customers).toLocaleString()} |
+             Orders: ${Number(data.tables.orders).toLocaleString()} |
+             Order Items: ${Number(data.tables.order_items).toLocaleString()}</p>
+          <p><em>Source: ${data.source} (branch db: ${data.database})</em></p>`;
+      } catch (e) {
+        document.getElementById('stats').textContent = 'Error: ' + e.message;
+      }
+    }
+
+    function renderTable(data, columns) {
+      if (!data.items || data.items.length === 0) return '<p>No data</p>';
+      let html = `<p>Showing ${data.items.length} of ${data.total.toLocaleString()}</p><table><tr>`;
+      columns.forEach(c => html += `<th>${c}</th>`);
+      html += '</tr>';
+      data.items.forEach(row => {
+        html += '<tr>';
+        columns.forEach(c => html += `<td>${row[c] ?? ''}</td>`);
+        html += '</tr>';
+      });
+      html += '</table>';
+      return html;
+    }
+
+    async function loadProducts() {
+      const res = await fetch('/api/products?limit=15');
+      const data = await res.json();
+      document.getElementById('data-table').innerHTML = renderTable(data, ['id','name','sku','price','category_name','stock_quantity']);
+    }
+
+    async function loadCustomers() {
+      const res = await fetch('/api/customers?limit=15');
+      const data = await res.json();
+      document.getElementById('data-table').innerHTML = renderTable(data, ['id','email','first_name','last_name','city','state']);
+    }
+
+    async function loadOrders() {
+      const res = await fetch('/api/orders?limit=15');
+      const data = await res.json();
+      document.getElementById('data-table').innerHTML = renderTable(data, ['id','first_name','last_name','status','total','ordered_at']);
+    }
+
+    checkHealth();
+    loadStats();
+  </script>
+</body>
+</html>
