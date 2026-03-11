@@ -9,4 +9,4 @@ run:
 database:
   enabled: true
   engine: postgres
-  connection: postgres
+  # connection: postgres  # Optional - only needed if multiple external DBs exist
