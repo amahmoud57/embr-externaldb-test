@@ -6,7 +6,5 @@ run:
   port: 3000
   startCommand: node server.js
 
-database:
-  enabled: true
-  engine: postgres
-  # connection: postgres  # Optional - only needed if multiple external DBs exist
+# No database section — this app connects to an external DB
+# DATABASE_URL is set via 'embr variables set' (platform secrets)
